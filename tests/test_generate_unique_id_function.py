@@ -1697,3 +1697,29 @@ def test_warn_duplicate_operation_id():
         ]
         assert len(duplicate_warnings) > 0
         assert "Duplicate Operation ID" in str(duplicate_warnings[0].message)
+
+
+def test_default_generate_unique_id_multi_method_route_has_unique_operation_ids():
+    app = FastAPI()
+
+    @app.api_route("/items", methods=["GET", "POST"])
+    def items():
+        return {"ok": True}
+
+    client = TestClient(app)
+    with warnings.catch_warnings(record=True) as w:
+        warnings.simplefilter("always")
+        response = client.get("/openapi.json")
+
+    assert response.status_code == 200
+    duplicate_warnings = [
+        warning
+        for warning in w
+        if issubclass(warning.category, UserWarning)
+        and "Duplicate Operation ID" in str(warning.message)
+    ]
+    assert duplicate_warnings == []
+    assert response.json()["paths"]["/items"]["get"]["operationId"] == "items_items_get"
+    assert response.json()["paths"]["/items"]["post"]["operationId"] == (
+        "items_items_post"
+    )

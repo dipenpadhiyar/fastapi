@@ -32,6 +32,7 @@ from fastapi.sse import _SSE_EVENT_SCHEMA
 from fastapi.types import ModelNameMap
 from fastapi.utils import (
     deep_dict_update,
+    generate_unique_id,
     generate_operation_id_for_path,
     is_body_allowed_for_status_code,
 )
@@ -243,6 +244,19 @@ def get_openapi_operation_metadata(
     if route.description:
         operation["description"] = route.description
     operation_id = route.operation_id or route.unique_id
+    is_default_generated_operation_id = route.generate_unique_id_function is generate_unique_id
+    if isinstance(route.generate_unique_id_function, DefaultPlaceholder):
+        is_default_generated_operation_id = (
+            route.generate_unique_id_function.value is generate_unique_id
+        )
+    if (
+        route.operation_id is None
+        and len(route.methods) > 1
+        and is_default_generated_operation_id
+    ):
+        operation_id = generate_operation_id_for_path(
+            name=route.name, path=route.path_format, method=method
+        )
     if operation_id in operation_ids:
         endpoint_name = getattr(route.endpoint, "__name__", "<unnamed_endpoint>")
         message = f"Duplicate Operation ID {operation_id} for function {endpoint_name}"
